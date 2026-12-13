@@ -1,0 +1,88 @@
+services:
+  db:
+    build: ./db
+    container_name: pumasi-db
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}
+      MYSQL_DATABASE: ${DB_NAME:-pumasi}
+      MYSQL_USER: ${DB_USER:-pumasi}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    volumes:
+      - pumasi-db-vol:/var/lib/mysql
+    networks:
+      - pumasi-net
+    restart: unless-stopped
+
+  redis:
+    image: redis:latest
+    container_name: pumasi-redis
+    networks:
+      - pumasi-net
+    restart: unless-stopped
+
+  family-api:
+    build: ./family-api
+    container_name: pumasi-family
+    depends_on:
+      - db
+      - redis
+    environment:
+      DB_HOST: pumasi-db
+      DB_PORT: 3306
+      DB_USER: ${DB_USER:-pumasi}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      DB_NAME: ${DB_NAME:-pumasi}
+      REDIS_HOST: ${REDIS_HOST:-pumasi-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      SESSION_TTL: ${SESSION_TTL:-7200}
+    networks:
+      - pumasi-net
+    restart: unless-stopped
+
+  care-api:
+    build: ./care-api
+    container_name: pumasi-care
+    depends_on:
+      - db
+      - redis
+    environment:
+      DB_HOST: pumasi-db
+      DB_PORT: 3306
+      DB_USER: ${DB_USER:-pumasi}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      DB_NAME: ${DB_NAME:-pumasi}
+      REDIS_HOST: ${REDIS_HOST:-pumasi-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      SESSION_TTL: ${SESSION_TTL:-7200}
+    networks:
+      - pumasi-net
+    restart: unless-stopped
+
+  front:
+    build: ./front
+    container_name: pumasi-front
+    networks:
+      - pumasi-net
+    restart: unless-stopped
+
+  proxy:
+    build: ./proxy
+    container_name: pumasi-proxy
+    depends_on:
+      - front
+      - family-api
+      - care-api
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    networks:
+      - pumasi-net
+    restart: unless-stopped
+
+networks:
+  pumasi-net:
+    name: pumasi-net
+    driver: bridge
+
+volumes:
+  pumasi-db-vol:
+    name: pumasi-db-vol

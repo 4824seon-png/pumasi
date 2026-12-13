@@ -1,0 +1,15 @@
+{
+  "name": "pumasi-family",
+  "version": "1.0.0",
+  "description": "품앗이 - 입장(가족코드+관계)/세션 발급/담당 교대/인수인계 할 일 API (Express)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.6",
+    "express": "^4.19.2",
+    "mysql2": "^3.11.0",
+    "redis": "^4.7.0"
+  }
+}

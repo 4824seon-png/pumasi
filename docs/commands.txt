@@ -1,0 +1,52 @@
+==================================================================
+ 품앗이(Pumasi) - docker build / docker run 전체 명령어 (실행 순서대로)
+ Docker Hub: https://hub.docker.com/u/welcomejang
+==================================================================
+
+# 0. (사전) 호스트 80 포트를 사용 중인 컨테이너가 있으면 중지
+#    docker stop <80포트 사용 컨테이너>
+
+# ---------- 1. 이미지 빌드 (amd64) ----------
+docker build --platform linux/amd64 -t welcomejang/pumasi-db:1.0    ./db
+docker build --platform linux/amd64 -t welcomejang/pumasi-family:1.0 ./family-api
+docker build --platform linux/amd64 -t welcomejang/pumasi-care:1.0  ./care-api
+docker build --platform linux/amd64 -t welcomejang/pumasi-front:1.0 ./front
+docker build --platform linux/amd64 -t welcomejang/pumasi-proxy:1.0 ./proxy
+
+# ---------- 2. Docker Hub 업로드 ----------
+docker login
+docker push welcomejang/pumasi-db:1.0
+docker push welcomejang/pumasi-family:1.0
+docker push welcomejang/pumasi-care:1.0
+docker push welcomejang/pumasi-front:1.0
+docker push welcomejang/pumasi-proxy:1.0
+
+# ---------- 3. 네트워크 / 볼륨 ----------
+docker network create pumasi-net
+docker volume create pumasi-db-vol
+
+# ---------- 4. 컨테이너 실행 (db → redis → family → care → front → proxy) ----------
+docker run -d --name pumasi-db --network pumasi-net -e MYSQL_ROOT_PASSWORD=<MYSQL_ROOT_PASSWORD> -e MYSQL_DATABASE=pumasi -e MYSQL_USER=pumasi -e MYSQL_PASSWORD=<DB_PASSWORD> -v pumasi-db-vol:/var/lib/mysql welcomejang/pumasi-db:1.0
+
+docker run -d --name pumasi-redis --network pumasi-net redis:latest
+
+docker run -d --name pumasi-family --network pumasi-net -e DB_HOST=pumasi-db -e DB_USER=pumasi -e DB_PASSWORD=<DB_PASSWORD> -e DB_NAME=pumasi -e REDIS_HOST=pumasi-redis welcomejang/pumasi-family:1.0
+
+docker run -d --name pumasi-care --network pumasi-net -e DB_HOST=pumasi-db -e DB_USER=pumasi -e DB_PASSWORD=<DB_PASSWORD> -e DB_NAME=pumasi -e REDIS_HOST=pumasi-redis welcomejang/pumasi-care:1.0
+
+docker run -d --name pumasi-front --network pumasi-net welcomejang/pumasi-front:1.0
+
+docker run -d --name pumasi-proxy --network pumasi-net -p 80:80 welcomejang/pumasi-proxy:1.0
+
+# ---------- 5. 확인 / 증빙 ----------
+docker ps
+docker network inspect pumasi-net
+docker exec -it pumasi-family bash
+docker exec -it pumasi-care bash
+docker exec -it pumasi-redis redis-cli KEYS "session:*"
+docker exec -it pumasi-redis redis-cli GET "session:<브라우저 쿠키의 SESSION_ID>"
+docker exec -it pumasi-db mysql -upumasi -p pumasi -e "SELECT * FROM care_logs;"
+docker restart pumasi-db
+
+# ---------- 접속 ----------
+http://<HOST_IP>   (Docker Host IP, 포트 80 / 같은 PC 에서는 http://localhost)

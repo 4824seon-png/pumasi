@@ -1,0 +1,7 @@
+fastapi==0.115.0
+uvicorn==0.30.6
+redis==5.0.8
+PyMySQL==1.1.1
+# MySQL 8 기본 인증(caching_sha2_password)의 RSA 키 교환에 필요
+# 없으면 DB 재시작 직후(인증 캐시 비어 있을 때) 접속 실패
+cryptography==43.0.1

@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>품앗이 · 신생아 돌봄 인수인계</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- =====================================================================
+     품앗이(Pumasi) 단일 페이지
+     #enter-view : 입장 (가족 코드 + 관계)
+     #app-view   : 하단 탭 4개 (대시보드 / 기록 / 분석 / 설정)
+     데이터 출처 표시: [Express] = /api/family (pumasi-family), [FastAPI] = /api/care (pumasi-care)
+     ===================================================================== -->
+
+<!-- ============================ 입장 ============================ -->
+<main id="enter-view" class="enter hidden">
+  <div class="enter-card">
+    <h1>품앗이</h1>
+    <p class="sub">신생아 돌봄 인수인계 노트</p>
+    <form id="enter-form">
+      <label class="lbl">가족 코드</label>
+      <input id="enter-code" maxlength="20" placeholder="예: test2323 (영문·숫자 4~20자)" autocomplete="off" required>
+      <label class="lbl">나는 아기의</label>
+      <div id="enter-relations" class="chips wrap"></div>
+      <input id="enter-custom" class="hidden" maxlength="10" placeholder="직접 입력">
+      <button class="btn primary block" type="submit">입장하기</button>
+      <p class="hint">처음 쓰는 가족 코드면 새 가족이 만들어지고, 같은 코드로 들어온 가족끼리 기록이 공유돼요.</p>
+      <p id="enter-msg" class="err"></p>
+    </form>
+  </div>
+</main>
+
+<!-- ============================ 앱 ============================ -->
+<div id="app-view" class="hidden">
+  <header class="top">
+    <div class="who">
+      <div class="title"><span id="h-baby">우리 아기</span> <span class="dday hidden" id="h-dday"></span></div>
+      <div class="me"><span class="code-chip" id="h-code"></span> <span id="h-me"></span></div>
+    </div>
+    <div class="clock">
+      <div id="h-date"></div>
+      <div class="sync" id="h-sync"></div>
+    </div>
+  </header>
+
+  <!-- ---------------------- 대시보드 ---------------------- -->
+  <section id="tab-dash" class="tab-page">
+
+    <!-- 한 줄 담당 바 [Express] : 가장 중요한 "지금 누가 보고 있나"만 상단에 고정 -->
+    <div class="duty-bar">
+      <div class="duty-info">
+        <span class="muted small">지금 담당</span>
+        <b class="duty-name" id="duty-name">-</b>
+        <span class="muted small" id="duty-since"></span>
+        <span class="left-badge hidden" id="task-left-badge"></span>
+      </div>
+      <button class="btn primary" id="btn-open-handover">🔁 교대</button>
+    </div>
+
+    <!-- 수유 / 기저귀 큰 카드 [FastAPI] -->
+    <div class="big-grid">
+      <div class="big-card" data-type="FEED">
+        <div class="big-top">
+          <div class="big-icon">🍼</div>
+          <div class="big-body">
+            <div class="big-detail" id="feed-detail">수유 기록 없음</div>
+            <div class="big-elapsed" id="feed-elapsed">-</div>
+          </div>
+          <button class="plus" data-open="FEED" title="수유 기록">＋</button>
+        </div>
+        <div class="bar"><i id="feed-bar"></i></div>
+        <div class="bar-label"><span>수유한 지</span><span id="feed-target"></span></div>
+      </div>
+      <div class="big-card" data-type="DIAPER">
+        <div class="big-top">
+          <div class="big-icon">🩲</div>
+          <div class="big-body">
+            <div class="big-detail" id="diaper-detail">기저귀 기록 없음</div>
+            <div class="big-elapsed" id="diaper-elapsed">-</div>
+          </div>
+          <button class="plus" data-open="DIAPER" title="기저귀 기록">＋</button>
+        </div>
+        <div class="bar"><i id="diaper-bar"></i></div>
+        <div class="bar-label"><span>기저귀 간 지</span><span id="diaper-target"></span></div>
+      </div>
+    </div>
+
+    <ul id="stool-warnings" class="warn-list"></ul>
+
+    <!-- 기타 기록 [FastAPI] : 카드 탭 = 지금 시각으로 기록 -->
+    <h4 class="sec-title">기타 기록</h4>
+    <div class="etc-grid">
+      <div class="etc-card" id="etc-SLEEP">
+        <div class="etc-icon">💤</div>
+        <div class="etc-name" id="sleep-label">잠든 지</div>
+        <div class="etc-val" id="sleep-elapsed">-</div>
+        <button class="sleep-btn" id="btn-sleep" title="수면 시작/종료"></button>
+      </div>
+      <div class="etc-card tap" data-quick="VOMIT">
+        <div class="etc-icon">🤮</div><div class="etc-name">구토</div>
+        <div class="etc-val" id="etc-VOMIT-val">-</div><div class="etc-date" id="etc-VOMIT-date"></div>
+        <button class="mini-plus" data-open="VOMIT" title="지난 시각으로 기록">＋</button>
+      </div>
+      <div class="etc-card tap" data-quick="MED">
+        <div class="etc-icon">💊</div><div class="etc-name">영양제</div>
+        <div class="etc-val" id="etc-MED-val">-</div><div class="etc-date" id="etc-MED-date"></div>
+        <button class="mini-plus" data-open="MED" title="지난 시각으로 기록">＋</button>
+      </div>
+      <div class="etc-card tap" data-quick="BATH">
+        <div class="etc-icon">🛁</div><div class="etc-name">목욕</div>
+        <div class="etc-val" id="etc-BATH-val">-</div><div class="etc-date" id="etc-BATH-date"></div>
+        <button class="mini-plus" data-open="BATH" title="지난 시각으로 기록">＋</button>
+      </div>
+    </div>
+    <p class="hint">카드를 탭하면 지금 시각으로 바로 기록돼요. 지난 시간은 ＋ 버튼으로 넣을 수 있어요.</p>
+
+    <!-- 인계 메모 [Express] : 교대 때 남긴 메모 + 평소 메모. 할 일보다 먼저 보이도록 위에 배치 -->
+    <h4 class="sec-title">인계 메모</h4>
+    <div class="card">
+      <ul id="note-list" class="note-list"></ul>
+      <div class="row">
+        <input id="note-input" maxlength="200" placeholder="다음 담당자에게 남길 메모 (예: 오후 3시 예방접종)">
+        <button id="btn-note" class="btn ghost">남기기</button>
+      </div>
+    </div>
+
+    <!-- 인수인계 할 일 [Express] : 교대 전후 체크리스트 (교대 시 남은 개수가 함께 인계됨) -->
+    <h4 class="sec-title">교대 전후 할 일 <b class="warn-text" id="task-left"></b></h4>
+    <div class="card">
+      <ul id="task-list" class="task-list"></ul>
+      <div class="quick">
+        <button class="pill quick-task">젖병 세척·소독</button>
+        <button class="pill quick-task">분유포트 보온 세팅</button>
+        <button class="pill quick-task">기저귀 리필</button>
+        <button class="pill quick-task">손수건·물티슈 보충</button>
+      </div>
+      <div class="row">
+        <input id="task-title" maxlength="100" placeholder="할 일 직접 입력 후 Enter">
+        <button id="btn-task" class="btn ghost">추가</button>
+      </div>
+      <button id="btn-task-clear" class="link small-link">완료 항목 정리</button>
+    </div>
+
+  </section>
+
+  <!-- ---------------------- 기록 ---------------------- -->
+  <section id="tab-logs" class="tab-page hidden">
+    <div class="chips scroll" id="log-filter">
+      <button class="chip active" data-v="ALL">전체</button>
+      <button class="chip" data-v="FEED">🍼 수유</button>
+      <button class="chip" data-v="DIAPER">🩲 기저귀</button>
+      <button class="chip" data-v="SLEEP">💤 수면</button>
+      <button class="chip" data-v="VOMIT">🤮 구토</button>
+      <button class="chip" data-v="MED">💊 영양제</button>
+      <button class="chip" data-v="BATH">🛁 목욕</button>
+    </div>
+    <div id="log-groups"></div>
+    <button class="fab" data-open="FEED">＋ 기록 추가</button>
+  </section>
+
+  <!-- ---------------------- 분석 ---------------------- -->
+  <section id="tab-analysis" class="tab-page hidden">
+    <div class="seg">
+      <button class="seg-btn active" data-v="daily">데일리</button>
+      <button class="seg-btn" data-v="weekly">주간 비교</button>
+    </div>
+
+    <div id="an-daily">
+      <div class="date-nav">
+        <button class="nav-btn" id="d-prev">‹</button>
+        <div class="date-title" id="d-title"></div>
+        <button class="nav-btn" id="d-next">›</button>
+      </div>
+      <h4 class="sec-title" id="d-sum-title">요약</h4>
+      <div class="stat-grid" id="d-stats"></div>
+      <p class="hint">"주간평균 대비"는 이 날짜를 포함한 최근 7일 평균과 비교한 값이에요.</p>
+    </div>
+
+    <div id="an-weekly" class="hidden">
+      <div class="date-nav">
+        <button class="nav-btn" id="w-prev">‹</button>
+        <div class="date-title" id="w-title"></div>
+        <button class="nav-btn" id="w-next">›</button>
+      </div>
+      <h4 class="sec-title">주간 평균 <span class="muted small" id="w-avg-note"></span></h4>
+      <div class="stat-grid five" id="w-stats"></div>
+      <h4 class="sec-title">일별 추이</h4>
+      <div class="chart-grid">
+        <div class="chart-card"><div class="chart-title">일별 수유량 <span class="muted" id="c-feed-sub"></span></div><div class="bars" id="c-feed"></div></div>
+        <div class="chart-card"><div class="chart-title">일별 기저귀 <span class="muted" id="c-diaper-sub"></span></div>
+          <div class="legend"><span class="dot pee"></span>오줌 <span class="dot poo"></span>똥</div><div class="bars" id="c-diaper"></div></div>
+        <div class="chart-card"><div class="chart-title">일별 평균 수유 텀 <span class="muted" id="c-gap-sub"></span></div><div class="bars" id="c-gap"></div></div>
+      </div>
+    </div>
+    <p class="hint">· 수유 텀 = 수유 시작 ~ 다음 수유 시작 간격. 설정의 "연속 수유 합치기" 시간 안에 이어 먹은 기록은 1회로 계산해요.<br>
+      · 12시간이 넘는 간격은 기록 누락으로 보고 평균에서 제외해요. 주간 평균은 기록이 있는 날만 나눠요.</p>
+  </section>
+
+  <!-- ---------------------- 설정 ---------------------- -->
+  <section id="tab-settings" class="tab-page hidden">
+    <p class="perm-note hidden" id="perm-note">🔒 아기 정보와 분석 기준은 주양육자(엄마·아빠)만 바꿀 수 있어요.</p>
+    <div class="card">
+      <h3>👶 아기 정보 <span class="via">Express</span></h3>
+      <label class="lbl">이름(애칭)</label>
+      <input id="b-name" maxlength="20" placeholder="예: 콩이">
+      <label class="lbl">태어난 날</label>
+      <div class="ymd">
+        <select id="b-year"></select>
+        <select id="b-month"></select>
+        <select id="b-day"></select>
+      </div>
+      <label class="lbl">몸무게 (kg)</label>
+      <input id="b-weight" type="number" min="0.5" max="30" step="0.01" placeholder="예: 3.45">
+      <button class="btn primary" id="btn-save-baby">저장</button>
+    </div>
+
+    <div class="card">
+      <h3>👨‍👩‍👧 우리 가족 <span class="via">Express</span></h3>
+      <div class="muted small">가족 코드를 알려주면 같은 기록을 함께 볼 수 있어요.</div>
+      <div class="family-code" id="s-code"></div>
+      <ul id="s-members" class="members"></ul>
+    </div>
+
+    <div class="card">
+      <h3>📏 진행바 기준 · 분석 규칙 <span class="via">FastAPI</span></h3>
+      <label class="lbl">수유 간격 목표</label>
+      <select id="s-feed">
+        <option value="120">2시간</option><option value="150">2시간 30분</option><option value="180">3시간</option>
+        <option value="210">3시간 30분</option><option value="240">4시간</option>
+      </select>
+      <label class="lbl">기저귀 간격 목표</label>
+      <select id="s-diaper">
+        <option value="60">1시간</option><option value="90">1시간 30분</option><option value="120">2시간</option>
+        <option value="180">3시간</option>
+      </select>
+      <label class="lbl">연속 수유 합치기</label>
+      <select id="s-merge">
+        <option value="0">사용 안 함</option><option value="15">15분 이내면 1회로</option>
+        <option value="30">30분 이내면 1회로</option><option value="45">45분 이내면 1회로</option>
+      </select>
+      <p class="hint">예: 12:18 50ml → 12:47 30ml 처럼 끊어 먹은 기록을 1회 수유로 묶어서 횟수와 텀을 계산해요. 수유량 합계에는 영향 없어요. 가족 모두에게 같이 적용돼요.</p>
+      <button class="btn primary" id="btn-save-settings">저장</button>
+    </div>
+
+    <div class="card">
+      <h3>🔐 세션 공유 확인 <span class="via">FastAPI ← Redis ← Express</span></h3>
+      <div class="muted small">로그인(입장)은 Express 서버가 처리하고, 아래 버튼은 FastAPI 서버가 같은 쿠키로 Redis 세션을 읽어 응답합니다.</div>
+      <button class="btn ghost" id="btn-whoami">FastAPI 서버에서 내 세션 조회</button>
+      <pre class="code" id="whoami-out"></pre>
+    </div>
+
+    <button class="btn danger block" id="btn-logout">로그아웃</button>
+  </section>
+
+  <!-- 하단 탭 -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-tab="dash"><span>🏠</span>대시보드</button>
+    <button class="nav-item" data-tab="logs"><span>🕘</span>기록</button>
+    <button class="nav-item" data-tab="analysis"><span>📈</span>분석</button>
+    <button class="nav-item" data-tab="settings"><span>⚙️</span>설정</button>
+  </nav>
+</div>
+
+<!-- ============================ 교대 시트 [Express] ============================ -->
+<div id="handover-modal" class="modal hidden">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h3>🔁 교대하기</h3>
+      <button class="x" data-close>✕</button>
+    </div>
+    <label class="lbl">누구에게 넘길까요?</label>
+    <select id="handover-to"></select>
+    <p class="note">전달할 내용은 대시보드의 "인계 메모"에 남겨 주세요.</p>
+    <p class="warn-text hidden" id="handover-pending"></p>
+    <button id="btn-handover" class="btn primary block">교대하기</button>
+    <label class="lbl">최근 교대 이력</label>
+    <ul id="duty-logs" class="duty-logs"></ul>
+  </div>
+</div>
+
+<!-- ============================ 기록 추가 모달 ============================ -->
+<div id="modal" class="modal hidden">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h3>기록 추가</h3>
+      <button class="x" data-close>✕</button>
+    </div>
+    <div class="chips wrap" id="m-type">
+      <button class="chip" data-v="FEED">🍼 수유</button>
+      <button class="chip" data-v="DIAPER">🩲 기저귀</button>
+      <button class="chip" data-v="VOMIT">🤮 구토</button>
+      <button class="chip" data-v="MED">💊 영양제</button>
+      <button class="chip" data-v="BATH">🛁 목욕</button>
+    </div>
+
+    <label class="lbl" id="m-at-label">시각</label>
+    <div class="when">
+      <div class="chips" id="m-day">
+        <button class="chip active" data-v="0">오늘</button>
+        <button class="chip" data-v="1">어제</button>
+        <button class="chip" data-v="2">그제</button>
+      </div>
+      <input type="time" id="m-time">
+      <button class="btn ghost" id="m-now">지금</button>
+    </div>
+
+    <!-- 수유 -->
+    <div class="m-sec" data-for="FEED">
+      <label class="lbl">종류</label>
+      <div class="chips" id="m-feed-type">
+        <button class="chip active" data-v="FORMULA">분유</button>
+        <button class="chip" data-v="PUMPED">유축</button>
+        <button class="chip" data-v="BREAST">직수</button>
+      </div>
+      <label class="lbl">양 (ml)</label>
+      <div class="stepper">
+        <button class="btn ghost" data-step="-10">−10</button>
+        <input type="number" id="m-ml" value="120" min="0" max="500" step="10">
+        <button class="btn ghost" data-step="10">+10</button>
+      </div>
+      <label class="lbl">수유 시간 (분, 선택)</label>
+      <input type="number" id="m-dur" min="0" max="180" placeholder="예: 15">
+    </div>
+
+    <!-- 기저귀 -->
+    <div class="m-sec" data-for="DIAPER">
+      <label class="lbl">종류</label>
+      <div class="chips" id="m-diaper-type">
+        <button class="chip active" data-v="PEE">💧 오줌</button>
+        <button class="chip" data-v="POO">💩 똥</button>
+        <button class="chip" data-v="BOTH">오줌+똥</button>
+      </div>
+      <div id="m-stool">
+        <label class="lbl">똥 색깔 <span class="muted small">(건강 체크)</span></label>
+        <div class="chips wrap" id="m-color">
+          <button class="chip c-golden active" data-v="GOLDEN">황금변</button>
+          <button class="chip c-brown" data-v="BROWN">갈색</button>
+          <button class="chip c-green" data-v="GREEN">녹변</button>
+          <button class="chip c-white" data-v="WHITE">흰/회색</button>
+          <button class="chip c-red" data-v="RED">붉은색</button>
+          <button class="chip c-black" data-v="BLACK">검은색</button>
+        </div>
+        <label class="lbl">상태</label>
+        <div class="chips" id="m-state">
+          <button class="chip active" data-v="NORMAL">정상</button>
+          <button class="chip" data-v="LOOSE">묽음</button>
+          <button class="chip" data-v="HARD">단단함</button>
+        </div>
+      </div>
+    </div>
+
+    <label class="lbl">메모 (선택)</label>
+    <input id="m-memo" maxlength="200" placeholder="특이사항">
+    <button class="btn primary block" id="m-save">저장</button>
+    <p class="note">※ 대변 판정은 일반적인 참고 기준이며 의료적 진단이 아닙니다.</p>
+  </div>
+</div>
+
+<div id="toast" class="toast"><span id="toast-text"></span><button id="toast-undo" class="undo hidden">되돌리기</button></div>
+
+<script src="jquery-3.7.1.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
